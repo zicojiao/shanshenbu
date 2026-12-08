@@ -1,0 +1,43 @@
+{
+  "name": "shanshenbu",
+  "version": "1.0.0",
+  "description": "Shanshenbu multiplayer dodge game",
+  "scripts": {
+    "serve": "npm run dev",
+    "dev": "vite dev --port 8931",
+    "build": "vite build",
+    "preview": "vite preview",
+    "deploy": "npm run build && wrangler deploy",
+    "test": "node --test \"test/*.test.js\"",
+    "typecheck": "wrangler types --strict-vars=false && tsc --noEmit",
+    "test:mobile": "node scripts/test-mobile.mjs"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "MIT",
+  "type": "module",
+  "dependencies": {
+    "@fontsource/barlow-condensed": "^5.3.1",
+    "@fontsource/dm-sans": "^5.3.1",
+    "@tanstack/react-router": "^1.171.0",
+    "@tanstack/react-start": "^1.170.1",
+    "agora-rtc-sdk-ng": "^4.24.10",
+    "agora-rtm-sdk": "^2.3.0",
+    "agora-token": "^2.0.7",
+    "lucide-react": "^1.88.0",
+    "playwright-core": "1.49",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "three": "^0.186.1"
+  },
+  "private": true,
+  "devDependencies": {
+    "@cloudflare/vite-plugin": "^1.72.1",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.1",
+    "wrangler": "^4.171.0"
+  }
+}
