@@ -74,6 +74,7 @@ export function setupSocial({ t, start, home, canvas, liveTrack, endRound, onRan
       lanes.style.setProperty('--lane', (50 + (track?.lane || 0) * 100 / 3) + '%');
       lanes.querySelectorAll('span').forEach((lane, index) => {
         lane.dataset.danger = String(!!(track?.danger & (1 << index)));
+        lane.dataset.headPad = String(!!(track?.headDanger & (1 << index)));
       });
     }
     updateWatch();

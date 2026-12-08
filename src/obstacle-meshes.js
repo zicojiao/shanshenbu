@@ -59,7 +59,12 @@ const leather = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 
 export function buildObstacle(kind) {
   const group = new THREE.Group();
   const { width, depth } = OBSTACLES[kind];
-  if (kind === 'football') {
+  if (kind === 'headPad') {
+    part(group, unitBox, solid(0xff843d), [0, 0, 0], [width * 2, OBSTACLES.headPad.halfHeight * 2, depth * 2]);
+    for (const side of [-1, 1]) {
+      part(group, unitBox, paper, [side * width * 0.72, 0, depth], [0.013, 0.15, 0.002]);
+    }
+  } else if (kind === 'football') {
     part(group, stitchedBall, leather, [0, 0, 0], [width, width, depth]);
   } else if (kind === 'folder') {
     part(group, unitBox, cover, [0, 0, 0], [width * 2, 0.34, 0.052]);

@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright-core';
 import { readFileSync } from 'node:fs';
-import { ArcadeRun } from '../src/arcade-run.js';
+import { ArcadeRun, COURSE_VERSION } from '../src/arcade-run.js';
 import { courseRandom } from '../src/course.js';
 import { FlashStep } from '../src/flash-step.js';
 import { Motion } from '../src/motion.js';
@@ -10,7 +10,7 @@ import { Motion } from '../src/motion.js';
 const base = process.env.BASE || 'http://localhost:8931';
 const browser = await chromium.launch({
   channel: 'chrome',
-  args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader', '--disable-gpu-sandbox', '--disable-renderer-backgrounding', '--disable-background-timer-throttling'],
+  args: ['--enable-unsafe-swiftshader', '--disable-renderer-backgrounding', '--disable-background-timer-throttling'],
 });
 async function player(width, height) {
   const context = await browser.newContext({ viewport: { width, height }, permissions: ['clipboard-read', 'clipboard-write'] });
@@ -65,8 +65,7 @@ try {
   await host.click('#ready');
   await waitText(guest, '#host-status', '已准备');
   await waitText(guest, '#challenger-status', '未准备');
-  await guest.click('#close-social');
-  await guest.locator('#leaving-status').waitFor();
+  await Promise.all([guest.locator('#leaving-status').waitFor(), guest.click('#close-social')]);
   await waitText(host, '#challenger-status', '已离开');
   await guest.click('.toolbar .settings-button');
   await guest.click('label:has(input[name="language"][value="en"])');
@@ -103,6 +102,30 @@ try {
     if (snapshot.startsIn > 0) await new Promise(resolve => setTimeout(resolve, 1100));
     await route.fulfill({ response });
   });
+  await host.evaluate(() => {
+    const stage = document.querySelector('#stage');
+    let steps = 0, headDodges = 0;
+    function dodge() {
+      if (stage.dataset.screen !== 'playing') return;
+      const score = Number(document.querySelector('#score').value);
+      const message = document.querySelector('#message');
+      if (headDodges < 2 && !message.hidden && message.textContent.startsWith('头部软垫')) {
+        const input = message.textContent.includes('←') ? -2 : message.textContent.includes('→') ? 2 : 0;
+        if (headDodges === 0 ? input === 0 : input !== 0) {
+          headDodges++;
+          document.querySelector('[data-move="' + input + '"]').click();
+        }
+      }
+      if (steps === 0 || (steps === 1 && score > 0)) {
+        steps++;
+        document.querySelector(steps === 1 ? '#left' : '#right').click();
+      }
+    }
+    new MutationObserver(dodge).observe(stage, { attributes: true, childList: true, subtree: true });
+    dodge();
+  });
+  await host.bringToFront();
+  const finished = host.waitForResponse(res => res.url().endsWith('/api/finish') && res.ok());
   await host.click('#ready');
   await Promise.all([waitText(host, '#room-state','倒计时'), waitText(guest, '#room-state','Starting in')]);
   await guest.evaluate(() => {
@@ -121,21 +144,10 @@ try {
     };
     new MutationObserver(sample).observe(stage, { attributes: true, subtree: true, childList: true });
   });
-  const finished = host.waitForResponse(res => res.url().endsWith('/api/finish') && res.ok());
-  await host.evaluate(() => {
-    const stage = document.querySelector('#stage');
-    let last = -1;
-    function dodge() {
-      if (stage.dataset.screen !== 'playing') return;
-      const score = Number(document.querySelector('#score').value);
-      if (score === last || score > 100) return;
-      last = score;
-      document.querySelector(score ? '#right' : '#left').click();
-    }
-    new MutationObserver(dodge).observe(stage, { attributes: true, childList: true, subtree: true });
-    dodge();
-  });
-  const submitted = await (await finished).json();
+  const finishResponse = await finished;
+  const moves = finishResponse.request().postDataJSON().inputs.map(([, move]) => move);
+  assert.ok(moves.includes(0) && moves.some(move => Math.abs(move) === 2), JSON.stringify(finishResponse.request().postDataJSON()));
+  const submitted = await finishResponse.json();
   const [hostStart, guestStart] = await Promise.all([host, guest].map(page => page.evaluate(() => window.duelStartedAt)));
   const skew = Math.abs(hostStart - guestStart);
   console.log('Start skew with 1100 ms guest countdown delay:', skew, 'ms');
@@ -179,7 +191,7 @@ try {
     await host.click('#create-room');
     await host.locator('#waiting').waitFor();
     const code = await host.textContent('#invite-code');
-    const join = await host.request.post(base + '/api/join', { data: { code, name: 'Peer', courseVersion: 8 } });
+    const join = await host.request.post(base + '/api/join', { data: { code, name: 'Peer', courseVersion: COURSE_VERSION } });
     assert.ok(join.ok());
     const peer = await join.json();
     const post = async (action, data) => {

@@ -5,6 +5,7 @@ import { courseRandom } from './course.js';
 import { ArcadeRun, COURSE_VERSION, OBSTACLES, perfectCueWindow } from './arcade-run.js';
 import { buildCharacter } from './character.js';
 import { buildEnvironment } from './env.js';
+import { GatePractice } from './gate-practice.js';
 import { FlashStep } from './flash-step.js';
 import { gameMetadata } from './seo.js';
 import { setupLanguage } from './language.js';
@@ -15,6 +16,7 @@ import { createGameMusic } from './music.js';
 
 const ids = [
   'stage', 'view', 'title', 'loading', 'retry-scene', 'menu-best', 'instructions', 'title-actions', 'start',
+  'head-controls', 'practice', 'practice-start', 'practice-home', 'practice-opening', 'gate-status',
   'duel', 'settings-dialog', 'music-enabled', 'effects-enabled',
   'counters', 'score', 'best', 'combo-box', 'combo', 'pause', 'controls', 'left',
   'right', 'reward', 'reward-points', 'reward-streak', 'swipe-guide', 'message', 'overlay', 'panel-title',
@@ -128,6 +130,10 @@ async function run() {
   let demoBeat = 0.65;
   let demoStep = -1;
   const arcade = new ArcadeRun(step);
+  const practice = new GatePractice(motion);
+  scene.add(practice.root);
+  const heldMoveKeys = new Set();
+  let pendingUp = false;
   scene.background = new THREE.Color(0x355e86);
   const { reflectionTarget } = buildEnvironment(scene, floorY, { reflectionSize: 512, shadowSize: 1024 });
   const fill = new THREE.DirectionalLight(0xe6f1ff, 0.72);
@@ -197,7 +203,8 @@ async function run() {
       advanceDuel();
       const row = arcade.rows.find(row => row.impact >= arcade.time && row.cued);
       return { lane: step.landing, waves: arcade.cleared,
-        danger: row?.obstacles.reduce((mask, item) => mask | (1 << (item.lane + 1)), 0) || 0 };
+        danger: row?.obstacles.reduce((mask, o) => o.kind === 'headPad' ? mask : mask | (1 << (o.lane + 1)), 0) || 0,
+        headDanger: row?.obstacles.reduce((mask, o) => o.kind === 'headPad' ? mask | (1 << (o.lane + 1)) : mask, 0) || 0 };
     },
     onRanking: renderRoundRanking,
     endRound() {
@@ -337,6 +344,14 @@ async function run() {
       ui['menu-best'].textContent = best ? t('bestOnMenu', best) : '';
       ui['menu-best'].hidden = !best;
     }
+    if (screen === 'practice') {
+      const lane = t(['laneLeft', 'laneCenter', 'laneRight'][practice.direction + 1]);
+      const move = t(practice.shaking ? 'bearMove' : practice.direction ? 'normalStep' : 'stayPut');
+      const result = { clear: 'gateClear', headHit: 'gateHeadHit', wallHit: 'gateWallHit' }[practice.state];
+      ui['gate-status'].textContent = practice.state === 'ready' ? t('gateReady')
+        : [lane, move, result && t(result)].filter(Boolean).join(' · ');
+      ui.practice.dataset.result = practice.state;
+    }
     if (screen === 'over' || screen === 'paused') {
       const over = screen === 'over';
       ui['panel-title'].textContent = t(over ? 'gameOver' : 'paused');
@@ -359,6 +374,10 @@ async function run() {
     const titleChanged = (screen === 'title') !== (next === 'title');
     needsDraw = true;
     screen = next;
+    heldMoveKeys.clear();
+    pendingUp = false;
+    practice.root.visible = next === 'practice';
+    ui.practice.hidden = !practice.root.visible;
     mixMusic();
     ui.stage.dataset.duel = String(social.duel);
     ui.stage.dataset.screen = next;
@@ -372,6 +391,7 @@ async function run() {
     ui.counters.hidden = !(playing || overlay || next === 'impact');
     ui.pause.hidden = !playing || social.duel;
     ui.controls.hidden = !playing;
+    ui['head-controls'].hidden = !playing || arcade.version < 9;
     ui['swipe-guide'].hidden = !playing || swipesRemaining === 0;
     if (titleChanged) resize();
     if (overlay && !ui.overlay.open) {
@@ -413,7 +433,14 @@ async function run() {
   function onEvent(event, data) {
     if (event === 'cue') {
       duckMusic(0.21);
-      message(data.obstacles[0].kind, 0.52);
+      const pads = data.obstacles.filter(o => o.kind === 'headPad' && Math.abs(o.lane - step.landing) <= 1);
+      if (pads.length) {
+        const arrows = pads.map(o => {
+          const delta = o.lane - step.landing;
+          return delta === 0 ? '↑' : delta < 0 ? '↑ + ←' : '↑ + →';
+        });
+        message('padCue', data.impact - arcade.time, '', arrows.join(' / '));
+      } else message(data.obstacles[0].kind, 0.52);
       sound(315, 210, 0.15, 0.12);
       if (data.obstacles.some(obstacle => obstacle.offset)) {
         sound(380, 275, 0.13, 0.12, 'sine', 0.10);
@@ -426,7 +453,7 @@ async function run() {
       duckMusic(0.27);
       sound(190, 66, 0.26, 0.24, 'triangle');
       setScreen('impact');
-      message('crash', impactFor, 'hit');
+      message(data.kind === 'headPad' ? 'gateHeadHit' : 'crash', impactFor, 'hit');
       return;
     }
     social.progress(arcade.score);
@@ -461,7 +488,7 @@ async function run() {
       reactionFor = REACTION_DURATION;
     } else {
       sound(360, 420, 0.055, 0.085);
-      message('points', 0.46, '', data.points);
+      if (!(messageKey === 'padCue' && messageFor > 0)) message('points', 0.46, '', data.points);
       if (nearMiss || data.closest.offset) {
         clearReaction = 'sideEye';
         reactionFor = REACTION_DURATION;
@@ -482,6 +509,14 @@ async function run() {
           demoStep = (demoStep + 1) % demoReactions.length;
         }
         demo.update(dt);
+      }
+      return;
+    }
+    if (screen === 'practice') {
+      if (practice.state === 'moving') {
+        practice.update(dt);
+        needsDraw = true;
+        if (practice.state !== 'moving') renderScreenText();
       }
       return;
     }
@@ -511,7 +546,7 @@ async function run() {
 
   function draw(time) {
     const active = screen !== 'title';
-    const used = { football: 0, folder: 0, bear: 0 };
+    const used = { football: 0, folder: 0, bear: 0, headPad: 0 };
     if (active) {
       const markedRow = arcade.rows.find(row => row.z > -0.1);
       for (const row of arcade.rows) {
@@ -533,6 +568,7 @@ async function run() {
           for (const material of surfaces) material.opacity = 1 - near * overlaps * 0.5;
           mesh.visible = true;
           marker.visible = row === markedRow;
+          marker.position.y = obstacle.kind === 'headPad' ? height : floorY + 0.012;
           marker.position.x = obstacle.baseX;
           marker.position.z = 0;
           marker.material.color.setHex(perfectWindow ? 0xffffff : warning ? 0xffb142 : 0xf88d36);
@@ -580,7 +616,7 @@ async function run() {
       const intensity = smooth(reactionFor, 0, 0.24) * (1 - smooth(reactionFor, REACTION_DURATION - 0.08, REACTION_DURATION));
       setExpression(motion.progress, clearReaction, intensity);
     }
-    const bones = retargeter.solve(motion.pose);
+    const bones = retargeter.solve(screen === 'practice' ? practice.pose : active ? arcade.pose : demo.pose);
     for (const name in bones) {
       nodes[name].position.copy(bones[name].p);
       nodes[name].quaternion.copy(bones[name].q);
@@ -602,8 +638,9 @@ async function run() {
     const frameHeight = Math.max(1, height - topInset);
     camera.clearViewOffset();
     camera.aspect = width / frameHeight;
-    camRest.x = camera.aspect < 0.8 ? 0.55 : 0.79;
-    const viewHeight = Math.max(frameMenu ? 1.78 : 2.45, 2.10 / camera.aspect);
+    camRest.x = screen === 'practice' ? 0 : camera.aspect < 0.8 ? 0.55 : 0.79;
+    const viewWidth = screen === 'practice' ? 2.85 : 2.10;
+    const viewHeight = Math.max(frameMenu ? 1.78 : 2.45, viewWidth / camera.aspect);
     camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan(viewHeight / (2 * camRest.distanceTo(target))));
     if (frameMenu) {
       camera.setViewOffset(width, frameHeight, -Math.round(width * 0.12), -topInset, width, height);
@@ -638,6 +675,48 @@ async function run() {
     setScreen('title');
   }
 
+  function enterPractice() {
+    social.close();
+    practice.reset();
+    setScreen('practice');
+    ui.practice.querySelector('button[data-direction="0"]').focus({ preventScroll: true });
+  }
+  function practiceMove(direction, up, completeChord = false) {
+    practice.tryMove(direction, up, completeChord);
+    renderScreenText();
+    needsDraw = true;
+  }
+  ui['practice-start'].hidden = false;
+  ui['practice-start'].onclick = enterPractice;
+  ui['practice-home'].onclick = () => {
+    const url = new URL(location.href);
+    url.searchParams.delete('practice');
+    history.replaceState(history.state, '', url);
+    goHome();
+    ui['practice-start'].focus({ preventScroll: true });
+  };
+  for (const button of ui.practice.querySelectorAll('[data-direction]')) {
+    button.onclick = () => practiceMove(Number(button.dataset.direction), button.dataset.up === 'true');
+  }
+  for (const button of ui.practice.querySelectorAll('[data-pad-lane]')) {
+    button.onclick = () => {
+      const enabled = button.getAttribute('aria-pressed') !== 'true';
+      button.setAttribute('aria-pressed', String(enabled));
+      practice.setPad(Number(button.dataset.padLane), enabled);
+      renderScreenText();
+      needsDraw = true;
+    };
+  }
+  ui['practice-opening'].onchange = event => {
+    const value = event.target.value;
+    practice.setOpening(value === 'all' ? null : Number(value));
+    ui.practice.querySelector('button[data-direction="0"]').focus({ preventScroll: true });
+    renderScreenText();
+    needsDraw = true;
+  };
+  for (const button of ui['head-controls'].querySelectorAll('[data-move]')) {
+    button.onclick = () => request(Number(button.dataset.move));
+  }
   ui.left.onclick = () => request(-1);
   ui.right.onclick = () => request(1);
   ui.start.onclick = () => social.solo();
@@ -691,17 +770,30 @@ async function run() {
   };
   let swipe;
   ui.view.addEventListener('pointerdown', event => {
-    if (screen !== 'playing' || event.pointerType === 'mouse' || !event.isPrimary) return;
+    if ((screen !== 'playing' && screen !== 'practice') || event.pointerType === 'mouse' || !event.isPrimary) return;
     swipe = { id: event.pointerId, x: event.clientX, y: event.clientY };
     ui.view.setPointerCapture(event.pointerId);
   });
+  function move(direction, up = false, completeChord = false) {
+    if (screen === 'practice') practiceMove(direction, up, completeChord);
+    else if (screen === 'playing') request(completeChord ? 0 : direction * (up ? 2 : 1));
+  }
   function readSwipe(event) {
     if (swipe?.id !== event.pointerId) return;
     const dx = event.clientX - swipe.x;
     const dy = event.clientY - swipe.y;
-    if (Math.abs(dx) < 20 || Math.abs(dx) < Math.abs(dy) * 1.2) return;
-    swipe = null;
-    request(Math.sign(dx));
+    if (screen === 'practice' || arcade.version >= 9) {
+      // Classify the completed swipe so a diagonal can start vertically.
+      if (event.type !== 'pointerup' || Math.max(Math.abs(dx), Math.abs(dy)) < 20) return;
+      swipe = null;
+      if (-dy > Math.abs(dx) * 2) move(0, true);
+      else if (Math.abs(dx) >= 20 && dy < Math.abs(dx) * 0.85) move(Math.sign(dx), -dy >= Math.abs(dx) * 0.5);
+      else return;
+    } else {
+      if (Math.abs(dx) < 20 || Math.abs(dx) < Math.abs(dy) * 1.2) return;
+      swipe = null;
+      request(Math.sign(dx));
+    }
     if (screen === 'playing' && swipesRemaining > 0) {
       swipesRemaining--;
       if (!swipesRemaining) saveSetting(SWIPE_GUIDE_KEY, '1');
@@ -721,13 +813,42 @@ async function run() {
     const key = event.key.toLowerCase();
     if (event.repeat || event.altKey || event.ctrlKey || event.metaKey) return;
     if (key === 'escape' || key === 'p') {
-      togglePause();
+      if (screen === 'practice' && key === 'escape') ui['practice-home'].click();
+      else togglePause();
+      return;
+    }
+    if (screen === 'practice' || (screen === 'playing' && arcade.version >= 9)) {
+      if (event.target instanceof HTMLSelectElement ||
+          !['arrowup', 'arrowleft', 'arrowright', 'w', 'a', 'd'].includes(key)) return;
+      event.preventDefault();
+      heldMoveKeys.add(key);
+      if (key === 'arrowup' || key === 'w') {
+        const horizontal = ['arrowleft', 'a', 'arrowright', 'd'].find(k => heldMoveKeys.has(k));
+        pendingUp = !horizontal;
+        if (horizontal) move(horizontal === 'arrowleft' || horizontal === 'a' ? -1 : 1, true, true);
+      } else {
+        pendingUp = false;
+        move(key === 'arrowleft' || key === 'a' ? -1 : 1, heldMoveKeys.has('arrowup') || heldMoveKeys.has('w'));
+      }
+      return;
     }
     const dir = key === 'arrowleft' || key === 'a' ? -1 : key === 'arrowright' || key === 'd' ? 1 : 0;
     if (dir && screen === 'playing') {
       event.preventDefault();
       request(dir);
     }
+  });
+  window.addEventListener('keyup', event => {
+    const key = event.key.toLowerCase();
+    if (!heldMoveKeys.delete(key)) return;
+    if (pendingUp && (key === 'arrowup' || key === 'w')) {
+      pendingUp = false;
+      move(0, true);
+    }
+  });
+  window.addEventListener('blur', () => {
+    heldMoveKeys.clear();
+    pendingUp = false;
   });
   document.addEventListener('visibilitychange', () => {
     mixMusic();
@@ -752,7 +873,9 @@ async function run() {
   updateScore();
   ui.loading.hidden = true;
   setScreen('title');
-  social.openInvitation();
+  const params = new URLSearchParams(location.search);
+  if (params.get('practice') === 'gate' && !params.has('room')) enterPractice();
+  else social.openInvitation();
 
   const timer = new THREE.Timer();
   timer.connect(document);

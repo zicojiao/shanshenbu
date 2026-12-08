@@ -101,6 +101,7 @@ function Game() {
             </div>
             <p id="solo-status" className="menu-status" role="status" hidden></p>
             <button id="solo-guest" type="button" data-text="guestPlay" hidden>{labels.guestPlay}</button>
+            <button id="practice-start" data-text="gatePractice" hidden>{labels.gatePractice}</button>
             <ShareButton kind="game" label="shareGame">{labels.shareGame}</ShareButton>
           </div>
         </div>
@@ -193,8 +194,45 @@ function Game() {
       </div>
       <div className="controls" id="controls" data-label="dodgeControls" aria-label={labels.dodgeControls} hidden>
         <button id="left" className="step" data-label="dodgeLeft" aria-label={labels.dodgeLeft}><MoveLeft aria-hidden="true" /> <b data-text="left">{labels.left}</b></button>
+        <div id="head-controls" hidden>
+          {([[-2, '↖', 'upLeft'], [0, '↑', 'inPlace'], [2, '↗', 'upRight']] as const).map(([input, arrow, label]) => (
+            <button key={input} data-move={input} data-label={label} aria-label={labels[label]}>{arrow}</button>
+          ))}
+        </div>
         <button id="right" className="step" data-label="dodgeRight" aria-label={labels.dodgeRight}><b data-text="right">{labels.right}</b> <MoveRight aria-hidden="true" /></button>
       </div>
+      <section id="practice" hidden aria-label={labels.gatePractice} data-label="gatePractice">
+        <div className="practice-nav">
+          <button id="practice-home" data-text="home">{labels.home}</button>
+          <div className="practice-options">
+            <label><span data-text="floorOpening">{labels.floorOpening}</span>
+              <select id="practice-opening" defaultValue="all">
+                <option value="all" data-text="allLanes">{labels.allLanes}</option>
+                <option value="-1" data-text="laneLeft">{labels.laneLeft}</option>
+                <option value="0" data-text="laneCenter">{labels.laneCenter}</option>
+                <option value="1" data-text="laneRight">{labels.laneRight}</option>
+              </select>
+            </label>
+            <div role="group" data-label="headPads" aria-label={labels.headPads}>
+              <span data-text="headPads">{labels.headPads}</span>
+              {(['laneLeft', 'laneCenter', 'laneRight'] as const).map((key, i) => (
+                <button key={key} data-pad-lane={i - 1} aria-pressed="true" data-text={key}>{labels[key]}</button>
+              ))}
+            </div>
+          </div>
+        </div>
+        <div className="practice-panel">
+          <p id="gate-status" role="status"></p>
+          <div className="practice-actions">
+            {([['←', -1, false, 'left'], ['↑ + ←', -1, true, 'upLeft'], ['↑', 0, true, 'inPlace'],
+              ['↑ + →', 1, true, 'upRight'], ['→', 1, false, 'right']] as const).map(([keys, dir, up, label]) => (
+              <button key={keys} data-direction={String(dir)} data-up={String(up)}>
+                <kbd>{keys}</kbd><span data-text={label}>{labels[label]}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      </section>
       <dialog className="card" id="overlay" aria-labelledby="panel-title">
         <div className="dialog-heading">
           <h2 id="panel-title" tabIndex={-1} autoFocus>{labels.paused}</h2>
