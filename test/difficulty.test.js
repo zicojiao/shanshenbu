@@ -237,3 +237,27 @@ test('staying upright in the third wave hits the center pad', () => {
   assert.equal(run.cleared, 2);
   assert.equal(run.crash.kind, 'headPad');
 });
+
+test('following each wave cue immediately clears the preceding head pad', () => {
+  for (let seed = 1; seed <= 24; seed++) {
+    const run = new ArcadeRun(new FlashStep(motion), courseRandom(seed));
+    let input;
+    while (!run.crash && run.cleared < 100) {
+      if (input !== undefined) {
+        run.request(input);
+        input = undefined;
+      }
+      run.update(tick, (event, row) => {
+        if (event !== 'cue') return;
+        const from = run.step.landing;
+        const reachable = [-1, 0, 1].filter(lane => Math.abs(lane - from) <= 1 &&
+          !row.obstacles.some(obstacle => obstacle.lane === lane && obstacle.kind !== 'headPad'));
+        const isPadded = lane => row.obstacles.some(obstacle => obstacle.lane === lane && obstacle.kind === 'headPad');
+        const to = reachable.find(lane => !isPadded(lane)) ?? reachable[0];
+        assert.notEqual(to, undefined);
+        if (to !== from || isPadded(to)) input = (to - from) * (isPadded(to) ? 2 : 1);
+      });
+    }
+    assert.equal(run.cleared, 100, `seed ${seed} hit ${run.crash?.kind} on wave ${run.cleared + 1}`);
+  }
+});

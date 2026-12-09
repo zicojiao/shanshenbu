@@ -222,7 +222,9 @@ export class ArcadeRun {
       row.z = APPROACH * remaining / row.flight;
       const cueLead = this.version >= 4 ? Math.min(1.15, row.flight * 0.92)
         : this.version === 1 ? 0.5 : Math.min(0.75, row.flight * 0.74);
-      if (!row.cued && remaining <= cueLead) {
+      // A move for the next wave can end the lean before the first head pad passes.
+      const canCue = this.version < 9 || row === this.rows[0];
+      if (!row.cued && canCue && remaining <= cueLead) {
         row.cued = true;
         onEvent('cue', row);
       }
