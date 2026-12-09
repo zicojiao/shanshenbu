@@ -109,8 +109,8 @@ try {
       if (stage.dataset.screen !== 'playing') return;
       const score = Number(document.querySelector('#score').value);
       const message = document.querySelector('#message');
-      if (headDodges < 2 && !message.hidden && message.textContent.startsWith('头部软垫')) {
-        const input = message.textContent.includes('←') ? -2 : message.textContent.includes('→') ? 2 : 0;
+      if (headDodges < 2 && !message.hidden && message.dataset.headDodgeInput !== undefined) {
+        const input = Number(message.dataset.headDodgeInput);
         if (headDodges === 0 ? input === 0 : input !== 0) {
           headDodges++;
           document.querySelector('[data-move="' + input + '"]').click();

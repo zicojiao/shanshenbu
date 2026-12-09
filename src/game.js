@@ -191,7 +191,7 @@ async function run() {
   let clearReaction;
   let messageFor = 0;
   let messageKey;
-  let messagePoints;
+  let messageDetail;
   let impactFor = 0;
   let recapFor = 0;
   let duelStart;
@@ -272,10 +272,12 @@ async function run() {
     sound(450, 190, 0.08, 0.11, 'triangle');
   }
 
-  function message(key, duration, kind = '', points) {
+  function message(key, duration, kind = '', detail) {
     messageKey = key;
-    messagePoints = points;
-    ui.message.textContent = key ? t(key, points) : '';
+    messageDetail = detail;
+    renderMessage();
+    if (key === 'padCue') ui.message.dataset.headDodgeInput = String(detail * 2);
+    else delete ui.message.dataset.headDodgeInput;
     ui.message.dataset.kind = kind;
     ui.message.hidden = !key;
     ui.message.classList.remove('pop');
@@ -284,6 +286,11 @@ async function run() {
       ui.message.classList.add('pop');
     }
     messageFor = duration;
+  }
+
+  function renderMessage() {
+    ui.message.textContent = messageKey
+      ? t(messageKey, messageDetail, matchMedia('(pointer: coarse)').matches) : '';
   }
 
   function updateScore() {
@@ -433,13 +440,12 @@ async function run() {
   function onEvent(event, data) {
     if (event === 'cue') {
       duckMusic(0.21);
-      const pads = data.obstacles.filter(o => o.kind === 'headPad' && Math.abs(o.lane - step.landing) <= 1);
-      if (pads.length) {
-        const arrows = pads.map(o => {
-          const delta = o.lane - step.landing;
-          return delta === 0 ? '↑' : delta < 0 ? '↑ + ←' : '↑ + →';
-        });
-        message('padCue', data.impact - arcade.time, '', arrows.join(' / '));
+      const lane = step.landing;
+      const forLane = target => data.obstacles.find(obstacle => obstacle.lane === target);
+      const reachable = [lane, lane - 1, lane + 1].filter(target => Math.abs(target) <= 1);
+      const pad = reachable.find(target => forLane(target)?.kind === 'headPad');
+      if (pad !== undefined && reachable.every(target => forLane(target))) {
+        message('padCue', data.impact - arcade.time, '', pad - lane);
       } else message(data.obstacles[0].kind, 0.52);
       sound(315, 210, 0.15, 0.12);
       if (data.obstacles.some(obstacle => obstacle.offset)) {
@@ -866,7 +872,7 @@ async function run() {
     social.refresh();
     renderScreenText();
     if (rewardFor > 0 && arcade.combo >= 3) ui['reward-streak'].textContent = t('streak', arcade.combo);
-    if (messageKey) ui.message.textContent = t(messageKey, messagePoints);
+    renderMessage();
   };
   refreshLanguage();
   ui.instructions.hidden = ui['title-actions'].hidden = false;

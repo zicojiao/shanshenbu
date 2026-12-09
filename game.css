@@ -512,6 +512,16 @@ dialog::backdrop { background: #102640bd; }
 
 #head-controls { display: flex; gap: 4px; }
 #head-controls button { min-width: 44px; min-height: 48px; padding: 6px; border-radius: 12px; color: var(--coral); font-size: 1.35rem; }
+#message[data-head-dodge-input] {
+  width: fit-content; max-width: calc(100% - 24px); margin-inline: auto;
+  padding: 6px 14px; border-radius: 8px; background: var(--deep);
+  border: 1px solid var(--coral); color: var(--paper);
+}
+#stage:has(#message[data-head-dodge-input="-2"]:not([hidden])) #head-controls [data-move="-2"],
+#stage:has(#message[data-head-dodge-input="0"]:not([hidden])) #head-controls [data-move="0"],
+#stage:has(#message[data-head-dodge-input="2"]:not([hidden])) #head-controls [data-move="2"] {
+  background: var(--coral); color: var(--ink); border-color: var(--coral);
+}
 .watch-lanes span[data-head-pad=true] { background: linear-gradient(transparent 20%, #ed9858 20% 35%, transparent 35%); }
 @media(max-width: 480px) {
   .controls:has(#head-controls:not([hidden])) { display: flex; gap: 3px; }

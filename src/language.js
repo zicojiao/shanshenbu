@@ -5,7 +5,9 @@ export const copy = {
     normalStep: 'Sidestep',
     bearMove: 'Bear shake',
     headPads: 'Head pads',
-    padCue: keys => 'Head pad · ' + keys,
+    padCue: (direction, touch) => (touch
+      ? ['Swipe up-left to dodge', 'Swipe up to dodge in place', 'Swipe up-right to dodge']
+      : ['Hold ↑, then press ←', 'Tap ↑ to dodge in place', 'Hold ↑, then press →'])[direction + 1],
     floorOpening: 'Open lanes',
     allLanes: 'All three',
     laneLeft: 'Left',
@@ -169,7 +171,9 @@ export const copy = {
     normalStep: '普通闪身',
     bearMove: '狗熊哆嗦毛',
     headPads: '头部软垫',
-    padCue: keys => '头部软垫 · ' + keys,
+    padCue: (direction, touch) => (touch
+      ? ['向左上滑闪避', '向上滑，原地闪避', '向右上滑闪避']
+      : ['按住 ↑ 再按 ←', '轻按 ↑，原地闪避', '按住 ↑ 再按 →'])[direction + 1],
     floorOpening: '脚下通道',
     allLanes: '三道全开',
     laneLeft: '左道',
