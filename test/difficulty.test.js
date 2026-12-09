@@ -194,3 +194,46 @@ test('the white dodge cue ends before a late input would collide', () => {
     playCourse(seed, 8, 0.68);
   }
 });
+
+test('head pads use the target lane, replay identically and leave every wave reachable', () => {
+  for (const seed of [1, 2, 7, 42]) {
+    const run = new ArcadeRun(new FlashStep(motion), courseRandom(seed));
+    const replay = new ArcadeRun(new FlashStep(motion), courseRandom(seed));
+    const openingMoves = [];
+    let previous = -1;
+    while (!run.crash && run.cleared < 100) {
+      const row = run.rows.find(row => row.impact >= run.time);
+      if (row && row.index !== previous && row.impact - run.time <= 0.60) {
+        const from = run.step.landing;
+        const open = [-1, 0, 1].filter(lane => Math.abs(lane - from) <= 1 &&
+          !row.obstacles.some(o => o.lane === lane && o.kind !== 'headPad'));
+        const target = open.includes(from) ? from : open[0];
+        const padded = row.obstacles.some(o => o.kind === 'headPad' && o.lane === target);
+        const input = (target - from) * 2; // Hold Up even on lanes without a pad.
+        run.request(input);
+        replay.request(input);
+        if (row.index < 4) openingMoves.push([target - from, padded]);
+        assert.equal(Boolean(run.shake), padded);
+        previous = row.index;
+      }
+      run.update(tick, () => {});
+      replay.update(tick, () => {});
+    }
+    assert.equal(run.cleared, 100);
+    assert.equal(replay.score, run.score);
+    assert.deepEqual(openingMoves.slice(0, 3), [[-1, false], [1, false], [0, true]]);
+    assert.equal(openingMoves[3][1], true);
+    assert.equal(Math.abs(openingMoves[3][0]), 1);
+  }
+});
+
+test('staying upright in the third wave hits the center pad', () => {
+  const run = new ArcadeRun(new FlashStep(motion), courseRandom(9));
+  run.request(-1);
+  while (!run.crash) {
+    if (run.cleared === 1 && run.step.landing === -1) run.request(1);
+    run.update(tick, () => {});
+  }
+  assert.equal(run.cleared, 2);
+  assert.equal(run.crash.kind, 'headPad');
+});

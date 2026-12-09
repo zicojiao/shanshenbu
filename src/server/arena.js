@@ -4,7 +4,7 @@ import { leaderboard, personalStanding } from './leaderboard.js';
 import tokens from 'agora-token';
 import { Motion } from '../motion.js';
 import { FlashStep } from '../flash-step.js';
-import { ArcadeRun, COURSE_VERSION } from '../arcade-run.js';
+import { ArcadeRun, COURSE_VERSION, validMove } from '../arcade-run.js';
 import { courseRandom } from '../course.js';
 
 import motionData from '../../data/motion.json';
@@ -23,7 +23,7 @@ function verify(seed, version, inputs, ticks, elapsed) {
   for (let tick = 0; tick < ticks; tick++) {
     while (inputs[i]?.[0] === tick) {
       const dir = inputs[i++][1];
-      if (dir !== 1 && dir !== -1) fail('invalidRun');
+      if (!validMove(dir, version)) fail('invalidRun');
       run.request(dir);
     }
     run.update(1 / 120, () => {});
@@ -165,6 +165,7 @@ export class Arena extends DurableObject {
         Number.isInteger(track.danger) && track.danger >= 0 && track.danger < 8) {
       this.sql.exec('UPDATE players SET track=? WHERE ticket=?', JSON.stringify({
         lane: track.lane, waves: track.waves, danger: track.danger,
+        headDanger: Number.isInteger(track.headDanger) && track.headDanger >= 0 && track.headDanger < 8 ? track.headDanger : 0,
       }), key);
     }
     return this.snapshot(room, now, key);

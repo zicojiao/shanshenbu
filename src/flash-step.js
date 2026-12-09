@@ -57,8 +57,9 @@ export class FlashStep {
 
   request(direction) {
     if (this.active) {
-      if (DURATION - this.elapsed <= INPUT_BUFFER) this.queued = direction;
-      return;
+      if (DURATION - this.elapsed > INPUT_BUFFER) return false;
+      this.queued = direction;
+      return true;
     }
     if (Math.abs(this.anchor + direction) > 1) return;
     for (const name in this.pose) this.previous[name].copy(this.pose[name]);
@@ -66,6 +67,7 @@ export class FlashStep {
     this.direction = direction;
     this.elapsed = 0;
     this.active = true;
+    return true;
   }
 
   update(dt) {

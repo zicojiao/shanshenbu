@@ -5,6 +5,8 @@
 
 Shanshenbu is a 3D dodge game inspired by the Chinese sidestep meme. Play as iShowSpeed, dodge with the arrow keys, A/D or a horizontal swipe, and challenge a friend on the same obstacle course.
 
+Orange pads approach at head height. Tap ↑ to perform the bear shake in place, or hold ↑ and press ← / → to change lanes and shake when the destination has a pad. On mobile, swipe up or diagonally up. Choose **Try the head dodge** on the home screen to practice any lane.
+
 In a duel, [**Agora RTC**](https://www.agora.io/en/products/video-calling-streaming/?utm_source=shanshenbu-readme) streams each player's game view and powers optional voice chat. [**Agora Signaling (RTM)**](https://www.agora.io/en/products/signaling/?utm_source=shanshenbu-readme) sends live score updates so you can follow your opponent while they play.
 
 [Play Shanshenbu](https://shanshenbu.app/) · [Build with Agora](https://sso2.agora.io/en/signup?utm_source=shanshenbu-readme) · [Explore Agora for multiplayer games](https://www.agora.io/en/use-cases/gaming/?utm_source=shanshenbu-readme)
